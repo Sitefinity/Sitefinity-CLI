@@ -31,6 +31,11 @@ namespace Sitefinity_CLI.PackageManagement.Contracts
 
         void SyncReferencesWithPackages(string projectFilePath, string solutionFolder);
 
+        /// <summary>
+        /// Gets the packages.config repository folder for a solution, resolved the same way Visual Studio's NuGet does.
+        /// </summary>
+        string GetPackagesFolderPath(string solutionDirectory);
+
         void SetTargetFramework(IEnumerable<string> sitefinityProjectFilePaths, string version);
 
         IEnumerable<PackageSource> GetNugetPackageSources(string nugetConfigFilePath);

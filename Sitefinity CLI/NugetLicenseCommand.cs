@@ -68,11 +68,12 @@ namespace Sitefinity_CLI
 
         protected virtual async Task<string> ExtractLicenseContent(string solutionPath, string packageId, string version)
         {
-            string pathToPackagesFolder = Path.Combine(Path.GetDirectoryName(solutionPath), Constants.PackagesFolderName, $"{packageId}.{version}");
+            string packagesFolderPath = this.sitefinityPackageManager.GetPackagesFolderPath(Path.GetDirectoryName(solutionPath));
+            string pathToPackagesFolder = Path.Combine(packagesFolderPath, $"{packageId}.{version}");
 
             if (!Directory.Exists(pathToPackagesFolder))
             {
-                this.logger.LogWarning("Package folder not found for package {PackageId} version {Version}. License content cannot be extracted.", packageId, version);
+                this.logger.LogWarning("Package folder '{PackageFolder}' not found for package {PackageId} version {Version}. License content cannot be extracted.", pathToPackagesFolder, packageId, version);
                 return null;
             }
 
