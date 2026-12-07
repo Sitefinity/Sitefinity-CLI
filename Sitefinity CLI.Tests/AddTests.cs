@@ -12,17 +12,31 @@ namespace Sitefinity_CLI.Tests
     [TestClass]
     public class AddTests
     {
+        private static readonly string ResourcePackagesCachePath = Path.Combine(Directory.GetCurrentDirectory(), "ResourcePackagesCache");
+
         private List<string> testedTemplateVersions;
 
         private Dictionary<string, string> testFolderPaths;
         private string workingDirectory;
 
+        [ClassInitialize]
+        public static void ClassInitialize(TestContext context)
+        {
+            // Download the resource packages for every supported version once, so the tests below work against the cache
+            var process = CreateNewProcess(GetWorkingDirectory());
+            process.StartInfo.Arguments = $"/C dotnet sf.dll {Constants.ResourcePackagesCommandName} {Constants.DownloadResourcePackagesCommandName} {Constants.AllOptionTemplate}";
+            process.Start();
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+
+            Assert.AreEqual(0, process.ExitCode, output);
+        }
+
         [TestInitialize]
         public void Initialize()
         {
             var currenPath = Directory.GetCurrentDirectory();
-            var solutionRootPath = Directory.GetParent(currenPath).Parent.Parent.Parent.Parent.FullName;
-            this.workingDirectory = Path.Combine(solutionRootPath, "Sitefinity CLI", "bin", "net9.0", "win-x64");
+            this.workingDirectory = GetWorkingDirectory();
             CultureInfo cultureInfo = (CultureInfo)CultureInfo.CurrentCulture.Clone();
             this.testedTemplateVersions = this.GetAllTemplatesVersions(cultureInfo).Select(x => x.ToString("n1", cultureInfo)).ToList();
 
@@ -83,7 +97,7 @@ namespace Sitefinity_CLI.Tests
                 Assert.IsTrue(Directory.Exists(expectedFolderPath));
 
                 // Compare folders content
-                var resourcePackageDefaultTemplateFolderPath = Path.Combine(this.workingDirectory, Constants.TemplatesFolderName, templatesVersion, Constants.ResourcePackageTemplatesFolderName, this.GetDefaultResourcePackage(templatesVersion));
+                var resourcePackageDefaultTemplateFolderPath = GetCachedResourcePackagePath(templatesVersion, this.GetDefaultResourcePackage(templatesVersion));
                 var dir1Files = Directory.EnumerateFiles(resourcePackageDefaultTemplateFolderPath, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
                 var dir2Files = Directory.EnumerateFiles(expectedFolderPath, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
                 var diffs = dir1Files.Except(dir2Files);
@@ -125,7 +139,7 @@ namespace Sitefinity_CLI.Tests
                 Assert.IsTrue(Directory.Exists(expectedFolderPath));
 
                 // Compare folders content
-                var resourcePackageDefaultTemplateFolderPath = Path.Combine(this.workingDirectory, Constants.TemplatesFolderName, templatesVersion, Constants.ResourcePackageTemplatesFolderName, this.GetDefaultResourcePackage(templatesVersion));
+                var resourcePackageDefaultTemplateFolderPath = GetCachedResourcePackagePath(templatesVersion, this.GetDefaultResourcePackage(templatesVersion));
                 var dir1Files = Directory.EnumerateFiles(resourcePackageDefaultTemplateFolderPath, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
                 var dir2Files = Directory.EnumerateFiles(expectedFolderPath, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
                 var diffs = dir1Files.Except(dir2Files);
@@ -1149,7 +1163,24 @@ namespace Sitefinity_CLI.Tests
             var outputString = myStreamReader.ReadToEnd();
             var expectedOutputString = new StringBuilder();
             expectedOutputString.AppendFormat("{0} [y/N] ", Constants.SitefinityNotRecognizedMessage);
+
+            if (commandName == Constants.AddResourcePackageCommandName)
+            {
+                expectedFolderPath = GetCachedResourcePackagePath(templatesVersion, templateName);
+            }
+
             expectedOutputString.AppendLine(string.Format(Constants.TemplateNotFoundMessage, commandFullName, expectedFolderPath));
+
+            if (commandName == Constants.AddResourcePackageCommandName)
+            {
+                var availablePackages = Directory.GetDirectories(Path.GetDirectoryName(expectedFolderPath))
+                    .Select(Path.GetFileName)
+                    .Where(name => !name.StartsWith('.'))
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
+
+                expectedOutputString.AppendLine(string.Format(Constants.AvailableResourcePackagesMessage, string.Join(", ", availablePackages)));
+            }
+
             Assert.AreEqual(expectedOutputString.ToString(), outputString);
         }
 
@@ -1187,9 +1218,25 @@ namespace Sitefinity_CLI.Tests
             return string.Format("{0} {1} \"{2}\"", args, optionName, optionValue);
         }
 
-        private Process CreateNewProcess()
+        private static string GetWorkingDirectory()
         {
-            return new Process
+            var solutionRootPath = Directory.GetParent(Directory.GetCurrentDirectory()).Parent.Parent.Parent.Parent.FullName;
+            return Path.Combine(solutionRootPath, "Sitefinity CLI", "bin", "net9.0", "win-x64");
+        }
+
+        private static string GetCachedResourcePackagePath(string templatesVersion, string packageName)
+        {
+            var tagFolder = Directory.GetDirectories(ResourcePackagesCachePath, $"{Constants.ResourcePackagesTagPrefix}{templatesVersion}.*")
+                .Select(path => new { Path = path, Version = Version.Parse(Path.GetFileName(path).Substring(Constants.ResourcePackagesTagPrefix.Length)) })
+                .OrderByDescending(x => x.Version)
+                .First();
+
+            return Path.Combine(tagFolder.Path, packageName);
+        }
+
+        private static Process CreateNewProcess(string workingDirectory)
+        {
+            var process = new Process
             {
                 StartInfo = new ProcessStartInfo
                 {
@@ -1199,9 +1246,18 @@ namespace Sitefinity_CLI.Tests
                     RedirectStandardInput = true,
                     RedirectStandardError = true,
                     CreateNoWindow = true,
-                    WorkingDirectory = this.workingDirectory
+                    WorkingDirectory = workingDirectory
                 }
             };
+
+            process.StartInfo.Environment[Constants.ResourcePackagesCacheEnvironmentVariable] = ResourcePackagesCachePath;
+
+            return process;
+        }
+
+        private Process CreateNewProcess()
+        {
+            return CreateNewProcess(this.workingDirectory);
         }
 
         private Process ExecuteCommand(string commandName, string resourceName, string templatesVersion = null, string templateName = null, string resourcePackageName = null, string description = null)

@@ -16,8 +16,8 @@ namespace Sitefinity_CLI.Commands
     [Command(Constants.GenerateConfigCommandName, Description = "Generates a configuration file describing the available commands. The file is used by the Sitefinity VSIX.")]
     internal class GenerateConfigCommand
     {
-        private string[] optionsToSkip = { "ProjectRootPath", "Version" };
-        private string[] mainCommandsToSkip = { Constants.GenerateConfigCommandName, Constants.UpgradeCommandName };
+        private string[] optionsToSkip = { "ProjectRootPath", "Version", "Refresh" };
+        private string[] mainCommandsToSkip = { Constants.GenerateConfigCommandName, Constants.UpgradeCommandName, Constants.ResourcePackagesCommandName };
 
         protected int OnExecute(CommandLineApplication app)
         {

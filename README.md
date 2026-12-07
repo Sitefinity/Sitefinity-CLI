@@ -48,6 +48,16 @@ You can use the add command with the following subcommands:
 
   ```sf add package "Test resource package"```
 
+  The resource packages (for example, `Bootstrap5` and `Minimal`) are downloaded from [Sitefinity/feather-packages](https://github.com/Sitefinity/feather-packages). The CLI uses the latest tag that matches your Sitefinity CMS version (for example, `v.15.4.8642.0` for 15.4). Downloaded packages are cached in `%LOCALAPPDATA%\Sitefinity CLI\ResourcePackages`, so an internet connection is needed only the first time. To use another cache location, set the `SF_CLI_PACKAGES_CACHE` environment variable or `ResourcePackages:CachePath` in `appsettings.json`. If the GitHub API is unavailable, the CLI uses the tags configured in `ResourcePackages:FallbackTags` in `appsettings.json`.
+
+  Add ```--refresh``` to the command to check for newer resource packages and download them again.
+
+* To download the **Resource packages** in advance (for example, before working offline), execute the following command:
+
+  ```sf packages download```
+
+  Add ```--version "15.4"``` to download the packages for a specific Sitefinity CMS version, ```--all``` to download them for all versions supported by the CLI, and ```--refresh``` to ignore the local cache.
+
 * To create a new **Page template**, execute the following command:
 
   ```sf add pagetemplate "Test page"```
@@ -138,7 +148,7 @@ You can use the ```--version``` option to explicitly set the templates version t
 ```
 sf add package "New resource package" --version "11.0"
 ```
-In this case, the CLI will look for a folder named ```11.0``` inside folder ```Templates```. Folder 11.0 must have a ```ResourcePackage``` folder containing templates for a resource package.
+In this case, the CLI will look for a folder named ```11.0``` inside folder ```Templates```. Resource packages are not part of the ```Templates``` folder. For ```sf add package```, the CLI downloads the latest [feather-packages](https://github.com/Sitefinity/feather-packages) tag for the specified version (for example, ```v.11.0.6700.0```).
 
 ## Template generation
 

@@ -64,6 +64,9 @@ namespace Sitefinity_CLI
         public const string LatestVersionNotFoundMeesage = "Can't get the latest Sitefinity version. Please specify the upgrade version.";
         public const string SolutionPathRequired = "You must specify a path to a solution file.";
         public const string PackageNameRequired = "You must specify the name of the package you want to install.";
+        public const string ResourcePackagesNotFoundMessage = "Unable to find resource packages for Sitefinity CMS version {0}.";
+        public const string ResourcePackagesDownloadFailedMessage = "Unable to download resource packages \"{0}\". Check your internet connection and try again. Details: {1}";
+        public const string AvailableResourcePackagesMessage = "Available resource packages: {0}";
 
         // Warning messages
         public const string CollectionSitefinityPackageTreeMessage = "Collecting Sitefinity NuGet package tree for version \"{0}\"...";
@@ -85,6 +88,9 @@ namespace Sitefinity_CLI
         public const string UpgradeWarning = "Make sure to have your project under source control. Currently there is no revert mechanism in the upgrade tool. The upgrade will launch visual studio instance in order to execute nuget upgrade. DO NOT CLOSE the opened visual studio. This will stop the upgrade. Do you want to continue?";
         public const string SettingExecutionPolicyMessage = "Setting the execution policy for the current process to unrestricted!";
         public const string UnblockingUpgradeScriptMessage = "Unblocking script file.";
+        public const string ResolvingResourcePackagesMessage = "Resolving the latest resource packages for Sitefinity CMS {0}...";
+        public const string DownloadingResourcePackagesMessage = "Downloading resource packages \"{0}\" from {1}...";
+        public const string ResourcePackagesTagLookupFailedMessage = "Unable to query the latest resource packages ({0}). Using the default resource packages for Sitefinity CMS {1}.";
         public static string UpgradeSuccessMessage = "Successfully updated '{0}' to version '{1}'." + Environment.NewLine + "Make sure to REBUILD your solution before starting up the site!";
 
         // Success messages
@@ -92,6 +98,7 @@ namespace Sitefinity_CLI
         public const string CustomWidgetCreatedMessage = "Custom widget \"{0}\" created!";
         public const string FileCreatedMessage = "File \"{0}\" created! Path: \"{1}\"";
         public const string ResourcePackageCreatedMessage = "Resource package \"{0}\" created! Path: \"{1}\"";
+        public const string ResourcePackagesAvailableMessage = "Resource packages for Sitefinity CMS {0} are available at \"{1}\"";
         public const string ModuleCreatedMessage = "Module \"{0}\" created!";
         public const string IntegrationTestsCreatedMessage = "Integration tests project \"{0}\" created!";
         public const string AddFilesToSolutionSuccessMessage = "File \"{0}\" succesfully added to solution!";
@@ -112,6 +119,9 @@ namespace Sitefinity_CLI
         public const string VersionOptionDescription = "Sitefinity version which is compatible with the resource you want to generate.";
         public const string InstallVersionOptionDescription = "The version of Sitefinity that you want to install. If no version is specified, the latest official version will be used.";
         public const string NameArgumentDescription = "The name of the resource you want to add to the current project.";
+        public const string RefreshResourcePackagesOptionDescription = "Checks for newer resource packages and downloads them again, ignoring the local cache.";
+        public const string DownloadResourcePackagesVersionOptionDescription = "The Sitefinity CMS version (major.minor) to download resource packages for. Default value: the latest version supported by the CLI.";
+        public const string DownloadAllResourcePackagesOptionDescription = "Downloads the resource packages for all Sitefinity CMS versions supported by the CLI.";
         public const string TemplateNameOptionTemplate = "-t|--template";
         public const string DescriptionOptionTemplate = "-d|--description";
         public const string HeadlessModeOptionDescription = "Use this for the headless version of Sitefinity CMS. Default is the 'All' version.";
@@ -196,6 +206,24 @@ namespace Sitefinity_CLI
         public const string CreateCommandName = "create";
         public const string MigrateCommandName = "migrate";
         public const string VersionCommandName = "version";
+
+        public const string ResourcePackagesCommandName = "packages";
+        public const string DownloadResourcePackagesCommandName = "download";
+
+        // Resource packages (https://github.com/Sitefinity/feather-packages)
+        public const string ResourcePackagesTagsUrl = "https://api.github.com/repos/Sitefinity/feather-packages/git/matching-refs/tags/v.{0}.{1}.";
+        public const string ResourcePackagesArchiveUrl = "https://github.com/Sitefinity/feather-packages/archive/refs/tags/{0}.zip";
+        public const string ResourcePackagesTagPrefix = "v.";
+        public const string GitTagRefPrefix = "refs/tags/";
+        public const string GitHubRefPropertyName = "ref";
+        public const string GitHubApiAcceptHeader = "application/vnd.github+json";
+        public const string ResourcePackagesUserAgent = "Sitefinity-CLI";
+        public const string ResourcePackagesHttpClientName = "FeatherPackages";
+        public const string ResourcePackagesCacheEnvironmentVariable = "SF_CLI_PACKAGES_CACHE";
+        public const string ResourcePackagesCachePathConfigKey = "ResourcePackages:CachePath";
+        public const string ResourcePackagesFallbackTagsConfigSection = "ResourcePackages:FallbackTags";
+        public const string RefreshOptionTemplate = "--refresh";
+        public const string AllOptionTemplate = "--all";
 
         public const string DefaultResourcePackageName_VersionsBefore14_1 = "Bootstrap4";
         public const string DefaultResourcePackageName = "Bootstrap5";

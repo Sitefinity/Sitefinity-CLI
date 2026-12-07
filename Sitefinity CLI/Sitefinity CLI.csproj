@@ -84,10 +84,6 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="Templates\15.3\ResourcePackage\" />
-    <Folder Include="Templates\15.4\ResourcePackage\" />
-  </ItemGroup>
-  <ItemGroup>
     <None Update="PackageManagement\NuGet.Config">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
