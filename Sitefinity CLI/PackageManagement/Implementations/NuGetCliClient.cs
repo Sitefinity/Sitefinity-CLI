@@ -14,9 +14,9 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
             this.logger = logger;
         }
 
-        public void InstallPackage(string packageId, string version, string solutionDirectory, string nugetConfigPath)
+        public void InstallPackage(string packageId, string version, string solutionDirectory, string outputDirectory, string nugetConfigPath)
         {
-            this.RunProcess($"install \"{packageId}\" -Version {version} -SolutionDirectory \"{solutionDirectory}\" {NoHttpCacheFlag} -ConfigFile \"{nugetConfigPath}\" -prerelease");
+            this.RunProcess($"install \"{packageId}\" -Version {version} -SolutionDirectory \"{solutionDirectory}\" -OutputDirectory \"{outputDirectory}\" {NoHttpCacheFlag} -ConfigFile \"{nugetConfigPath}\" -prerelease");
         }
 
         public void Restore(string solutionFilePath)

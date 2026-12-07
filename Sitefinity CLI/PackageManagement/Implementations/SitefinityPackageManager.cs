@@ -43,10 +43,17 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
         public void Install(string packageId, string version, string solutionFilePath, string nugetConfigFilePath)
         {
             string solutionDirectory = Path.GetDirectoryName(solutionFilePath);
+            string packagesFolderPath = this.GetPackagesFolderPath(solutionDirectory);
+
+            string nugetConfigRepositoryPath = PackagesFolderResolver.GetRepositoryPath(nugetConfigFilePath);
+            if (nugetConfigRepositoryPath != null && !string.Equals(nugetConfigRepositoryPath.TrimEnd(Path.DirectorySeparatorChar), packagesFolderPath.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+            {
+                this.logger.LogWarning("The repositoryPath '{NugetConfigRepositoryPath}' from '{NugetConfigPath}' is ignored. Visual Studio uses the NuGet.Config files of the solution, so packages are installed in '{PackagesFolderPath}'.", nugetConfigRepositoryPath, nugetConfigFilePath, packagesFolderPath);
+            }
 
             this.logger.LogInformation($"[{solutionDirectory}] Installing package '{packageId}'...");
 
-            this.nuGetCliClient.InstallPackage(packageId, version, solutionDirectory, nugetConfigFilePath);
+            this.nuGetCliClient.InstallPackage(packageId, version, solutionDirectory, packagesFolderPath, nugetConfigFilePath);
 
             this.logger.LogInformation($"[{solutionDirectory}] Install for package '{packageId}' completed");
         }
@@ -91,9 +98,17 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
             return await this.nuGetApiClient.GetPackageWithFullDependencyTree(id, version, nugetPackageSources, supportedFrameworksRegex, breakPackageCalculationPrediacte);
         }
 
+        public string GetPackagesFolderPath(string solutionDirectory)
+        {
+            return PackagesFolderResolver.GetPackagesFolderPath(solutionDirectory);
+        }
+
         public void SyncReferencesWithPackages(string projectFilePath, string solutionDir)
         {
             this.logger.LogInformation($"Synchronizing packages and references for project '{projectFilePath}'");
+
+            string packagesDir = this.GetPackagesFolderPath(solutionDir);
+            this.logger.LogInformation($"Using NuGet packages folder '{packagesDir}'");
 
             string packagesConfigFilePath = GetPackagesConfigFilePathForProject(projectFilePath);
             IEnumerable<NuGetPackage> packages = this.packagesConfigFileEditor.GetPackages(packagesConfigFilePath);
@@ -117,7 +132,7 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
             XmlNodeList referenceElements = projectFileXmlDocument.GetElementsByTagName(Constants.ReferenceElem);
             string targetFramework = GetTargetFramework(projectFileXmlDocument);
 
-            IEnumerable<AssemblyReference> nugetPackageAssemblyReferences = this.GetAssemblyReferencesFromNuGetPackages(packages, targetFramework, projectDir, solutionDir);
+            IEnumerable<AssemblyReference> nugetPackageAssemblyReferences = this.GetAssemblyReferencesFromNuGetPackages(packages, targetFramework, projectDir, packagesDir);
             IEnumerable<IGrouping<string, AssemblyReference>> nuGetPackageAssemblyReferenceGroups = nugetPackageAssemblyReferences
                 .Where(ar => ar.Version != null && !this.systemAssembliesNotToUpdate.Contains(ar.Name))
                 .GroupBy(ar => ar.Name);
@@ -128,8 +143,8 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
                 this.AddOrUpdateReferencesForAssembly(projectFileXmlDocument, referenceElements, bindingRedirectNodes, projectConfig, nuGetPackageAssemblyReferenceGroup.Key, nuGetPackageAssemblyReferenceGroup);
             }
 
-            IEnumerable<string> nugetPackageRelativeFileReferences = this.GetRelativeFilePathsFromNuGetPackages(packages, projectDir, solutionDir);
-            this.RemoveReferencesToMissingNuGetPackageDlls(projectDir, solutionDir, projectFileXmlDocument, nugetPackageRelativeFileReferences);
+            IEnumerable<string> nugetPackageRelativeFileReferences = this.GetRelativeFilePathsFromNuGetPackages(packages, projectDir, packagesDir);
+            this.RemoveReferencesToMissingNuGetPackageDlls(projectDir, packagesDir, projectFileXmlDocument, nugetPackageRelativeFileReferences);
 
             projectFileXmlDocument.Save(projectFilePath);
             projectConfig?.Save(projectConfigPath);
@@ -137,9 +152,8 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
             this.logger.LogInformation($"Synchronization completed for project '{projectFilePath}'");
         }
 
-        private void RemoveReferencesToMissingNuGetPackageDlls(string projectDir, string solutionDir, XmlDocument projectFileXmlDocument, IEnumerable<string> nugetPackageRelativeFileReferences)
+        private void RemoveReferencesToMissingNuGetPackageDlls(string projectDir, string packagesDir, XmlDocument projectFileXmlDocument, IEnumerable<string> nugetPackageRelativeFileReferences)
         {
-            string packagesDir = Path.Combine(solutionDir, PackagesFolderName);
             string relativePackagesDirPath = GetRelativePathTo(projectDir + "\\", packagesDir);
 
             XmlNodeList elementsWithIncludeAttribute = projectFileXmlDocument.SelectNodes("//*[@Include]");
@@ -267,24 +281,24 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
             return null;
         }
 
-        private IEnumerable<string> GetRelativeFilePathsFromNuGetPackages(IEnumerable<NuGetPackage> nuGetPackages, string projectDir, string solutionDir)
+        private IEnumerable<string> GetRelativeFilePathsFromNuGetPackages(IEnumerable<NuGetPackage> nuGetPackages, string projectDir, string packagesDir)
         {
             List<string> filePaths = new List<string>();
             foreach (NuGetPackage nuGetPackage in nuGetPackages)
             {
-                string packageDir = this.GetNuGetPackageDir(solutionDir, nuGetPackage);
+                string packageDir = this.GetNuGetPackageDir(packagesDir, nuGetPackage);
                 filePaths.AddRange(Directory.GetFiles(packageDir, "*.*", SearchOption.AllDirectories));
             }
 
             return filePaths.Select(fp => GetRelativePathTo(projectDir + "\\", fp));
         }
 
-        private IEnumerable<AssemblyReference> GetAssemblyReferencesFromNuGetPackages(IEnumerable<NuGetPackage> nuGetPackages, string targetFramework, string projectDir, string solutionDir)
+        private IEnumerable<AssemblyReference> GetAssemblyReferencesFromNuGetPackages(IEnumerable<NuGetPackage> nuGetPackages, string targetFramework, string projectDir, string packagesDir)
         {
             List<string> dllFilePaths = new List<string>();
             foreach (NuGetPackage nuGetPackage in nuGetPackages)
             {
-                string packageDir = this.GetNuGetPackageDir(solutionDir, nuGetPackage);
+                string packageDir = this.GetNuGetPackageDir(packagesDir, nuGetPackage);
                 dllFilePaths.AddRange(this.GetPackageDlls(packageDir, targetFramework));
             }
 
@@ -293,11 +307,17 @@ namespace Sitefinity_CLI.PackageManagement.Implementations
             return assemblyReferences;
         }
 
-        private string GetNuGetPackageDir(string solutionDir, NuGetPackage nuGetPackage)
+        private string GetNuGetPackageDir(string packagesDir, NuGetPackage nuGetPackage)
         {
             string nuGetPackageFolderName = $"{nuGetPackage.Id}.{nuGetPackage.Version}";
+            string packageDir = Path.Combine(packagesDir, nuGetPackageFolderName);
 
-            return Path.Combine(solutionDir, PackagesFolderName, nuGetPackageFolderName);
+            if (!Directory.Exists(packageDir))
+            {
+                throw new UpgradeException($"NuGet package folder '{packageDir}' was not found. The packages folder was resolved to '{packagesDir}' from the repositoryPath in the solution's NuGet.Config files (or '<solution directory>\\{PackagesFolderName}' if none is set). Make sure the packages are restored there.");
+            }
+
+            return packageDir;
         }
 
         private AssemblyReference GetAssemblyReferenceFromDllFilePath(string dllFilePath, string projectDir)

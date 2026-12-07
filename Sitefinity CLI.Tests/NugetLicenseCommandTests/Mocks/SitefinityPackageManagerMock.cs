@@ -64,6 +64,11 @@ namespace Sitefinity_CLI.Tests.NugetLicenseCommandTests.Mocks
             // No-op for tests
         }
 
+        public string GetPackagesFolderPath(string solutionDirectory)
+        {
+            return Path.Combine(solutionDirectory, Constants.PackagesFolderName);
+        }
+
         public void SetTargetFramework(IEnumerable<string> sitefinityProjectFilePaths, string version)
         {
             // No-op for tests
