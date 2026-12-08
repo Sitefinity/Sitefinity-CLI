@@ -109,41 +109,47 @@ namespace Sitefinity_CLI.Tests
         public void AddResourcePackageBasedOnCustomPackageTest()
         {
             var resourceName = "Test";
+            var customPackageName = "CustomTestPackage";
 
             foreach (var templatesVersion in testedTemplateVersions)
             {
-                // TemplateName is passed here to mock any custom template name being passed as argument
-                var process = ExecuteCommand(
-                   commandName: Constants.AddResourcePackageCommandName,
-                   resourceName: resourceName,
-                   templatesVersion: templatesVersion,
-                   templateName: this.GetDefaultResourcePackage(templatesVersion));
+                var customPackagesFolderPath = Path.Combine(this.workingDirectory, Constants.TemplatesFolderName, templatesVersion, Constants.ResourcePackageTemplatesFolderName);
+                var customPackagePath = Path.Combine(customPackagesFolderPath, customPackageName);
+                Directory.CreateDirectory(Path.Combine(customPackagePath, "MVC", "Views", "Layouts"));
+                File.WriteAllText(Path.Combine(customPackagePath, "MVC", "Views", "Layouts", "Custom.cshtml"), "<div>Custom</div>");
 
-                StreamReader myStreamReader = process.StandardOutput;
-                StreamWriter myStreamWriter = process.StandardInput;
+                try
+                {
+                    var process = ExecuteCommand(
+                       commandName: Constants.AddResourcePackageCommandName,
+                       resourceName: resourceName,
+                       templatesVersion: templatesVersion,
+                       templateName: customPackageName);
 
-                // Answer to the prompt that says Sitefinity project is not recognized
-                myStreamWriter.WriteLine("y");
-                process.WaitForExit();
+                    StreamReader myStreamReader = process.StandardOutput;
+                    StreamWriter myStreamWriter = process.StandardInput;
 
-                // Check output string to verify message
-                var expectedFolderPath = Path.Combine(this.testFolderPaths[templatesVersion], Constants.ResourcePackagesFolderName, resourceName);
-                var outputString = myStreamReader.ReadToEnd();
-                var expectedOutputString = new StringBuilder();
-                expectedOutputString.AppendFormat("{0} [y/N] ", Constants.SitefinityNotRecognizedMessage);
-                expectedOutputString.AppendLine(string.Format(Constants.ResourcePackageCreatedMessage, resourceName, expectedFolderPath));
-                expectedOutputString.AppendLine(Constants.AddFilesToProjectMessage);
-                Assert.AreEqual(expectedOutputString.ToString(), outputString);
+                    // Answer to the prompt that says Sitefinity project is not recognized
+                    myStreamWriter.WriteLine("y");
+                    process.WaitForExit();
 
-                // Check if folder ResourcePackages is created
-                Assert.IsTrue(Directory.Exists(expectedFolderPath));
+                    var expectedFolderPath = Path.Combine(this.testFolderPaths[templatesVersion], Constants.ResourcePackagesFolderName, resourceName);
+                    var outputString = myStreamReader.ReadToEnd();
+                    var expectedOutputString = new StringBuilder();
+                    expectedOutputString.AppendFormat("{0} [y/N] ", Constants.SitefinityNotRecognizedMessage);
+                    expectedOutputString.AppendLine(string.Format(Constants.ResourcePackageCreatedMessage, resourceName, expectedFolderPath));
+                    expectedOutputString.AppendLine(Constants.AddFilesToProjectMessage);
+                    Assert.AreEqual(expectedOutputString.ToString(), outputString);
 
-                // Compare folders content
-                var resourcePackageDefaultTemplateFolderPath = GetCachedResourcePackagePath(templatesVersion, this.GetDefaultResourcePackage(templatesVersion));
-                var dir1Files = Directory.EnumerateFiles(resourcePackageDefaultTemplateFolderPath, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
-                var dir2Files = Directory.EnumerateFiles(expectedFolderPath, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
-                var diffs = dir1Files.Except(dir2Files);
-                Assert.AreEqual(0, diffs.Count());
+                    var copiedFiles = Directory.EnumerateFiles(expectedFolderPath, "*", SearchOption.AllDirectories)
+                        .Select(path => Path.GetRelativePath(expectedFolderPath, path))
+                        .ToList();
+                    CollectionAssert.AreEqual(new[] { Path.Combine("MVC", "Views", "Layouts", "Custom.cshtml") }, copiedFiles);
+                }
+                finally
+                {
+                    Directory.Delete(customPackagesFolderPath, true);
+                }
             }
         }
 

@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -37,29 +38,40 @@ namespace Sitefinity_CLI.Commands
                 return (int)ExitCode.GeneralError;
             }
 
-            string resourcePackagesPath;
-            try
-            {
-                resourcePackagesPath = _resourcePackageProvider.GetResourcePackagesPathAsync(this.Version, this.Refresh).GetAwaiter().GetResult();
-            }
-            catch (ResourcePackagesException ex)
-            {
-                Utils.WriteLine(ex.Message, ConsoleColor.Red);
-                return (int)ExitCode.GeneralError;
-            }
-
-            var resourcePackagesFolderPath = Path.Combine(this.ProjectRootPath, Constants.ResourcePackagesFolderName);
-            var templatePackageFolderPath = Path.Combine(resourcePackagesPath, this.TemplateName);
-            var newResourcePackagePath = Path.Combine(resourcePackagesFolderPath, this.SanitizedName);
-
-            Directory.CreateDirectory(resourcePackagesFolderPath);
+            var customResourcePackagesPath = Path.Combine(this.CurrentPath, Constants.TemplatesFolderName, this.Version, Constants.ResourcePackageTemplatesFolderName);
+            var templatePackageFolderPath = Path.Combine(customResourcePackagesPath, this.TemplateName);
 
             if (!Directory.Exists(templatePackageFolderPath))
             {
-                Utils.WriteLine(string.Format(Constants.TemplateNotFoundMessage, config.FullName, templatePackageFolderPath), ConsoleColor.Red);
-                Utils.WriteLine(string.Format(Constants.AvailableResourcePackagesMessage, string.Join(", ", _resourcePackageProvider.GetPackageNames(resourcePackagesPath))), ConsoleColor.Yellow);
-                return (int)ExitCode.GeneralError;
+                string resourcePackagesPath;
+                try
+                {
+                    resourcePackagesPath = _resourcePackageProvider.GetResourcePackagesPathAsync(this.Version, this.Refresh).GetAwaiter().GetResult();
+                }
+                catch (ResourcePackagesException ex)
+                {
+                    Utils.WriteLine(ex.Message, ConsoleColor.Red);
+                    return (int)ExitCode.GeneralError;
+                }
+
+                templatePackageFolderPath = Path.Combine(resourcePackagesPath, this.TemplateName);
+
+                if (!Directory.Exists(templatePackageFolderPath))
+                {
+                    var availablePackages = _resourcePackageProvider.GetPackageNames(customResourcePackagesPath)
+                        .Concat(_resourcePackageProvider.GetPackageNames(resourcePackagesPath))
+                        .Distinct(StringComparer.OrdinalIgnoreCase);
+
+                    Utils.WriteLine(string.Format(Constants.TemplateNotFoundMessage, config.FullName, templatePackageFolderPath), ConsoleColor.Red);
+                    Utils.WriteLine(string.Format(Constants.AvailableResourcePackagesMessage, string.Join(", ", availablePackages)), ConsoleColor.Yellow);
+                    return (int)ExitCode.GeneralError;
+                }
             }
+
+            var resourcePackagesFolderPath = Path.Combine(this.ProjectRootPath, Constants.ResourcePackagesFolderName);
+            var newResourcePackagePath = Path.Combine(resourcePackagesFolderPath, this.SanitizedName);
+
+            Directory.CreateDirectory(resourcePackagesFolderPath);
 
             if (Directory.Exists(newResourcePackagePath))
             {

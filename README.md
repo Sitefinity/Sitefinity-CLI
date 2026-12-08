@@ -52,6 +52,8 @@ You can use the add command with the following subcommands:
 
   Add ```--refresh``` to the command to check for newer resource packages and download them again.
 
+  To use your own resource package as a template, copy it to ```Templates\{version}\ResourcePackage\{package name}``` next to the CLI executable and pass its name with ```--template```. Custom packages take precedence over the downloaded ones and are used without an internet connection.
+
 * To download the **Resource packages** in advance (for example, before working offline), execute the following command:
 
   ```sf packages download```
@@ -148,7 +150,7 @@ You can use the ```--version``` option to explicitly set the templates version t
 ```
 sf add package "New resource package" --version "11.0"
 ```
-In this case, the CLI will look for a folder named ```11.0``` inside folder ```Templates```. Resource packages are not part of the ```Templates``` folder. For ```sf add package```, the CLI downloads the latest [feather-packages](https://github.com/Sitefinity/feather-packages) tag for the specified version (for example, ```v.11.0.6700.0```).
+In this case, the CLI will look for a folder named ```11.0``` inside folder ```Templates```. Resource packages are downloaded rather than shipped in the ```Templates``` folder, but you can still add custom packages in ```Templates\11.0\ResourcePackage```. For ```sf add package```, the CLI downloads the latest [feather-packages](https://github.com/Sitefinity/feather-packages) tag for the specified version (for example, ```v.11.0.6700.0```).
 
 ## Template generation
 
