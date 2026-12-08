@@ -401,6 +401,29 @@ namespace Sitefinity_CLI.Tests
         }
 
         [TestMethod]
+        public void AddResourcePackageInvalidTemplateNameTest()
+        {
+            var templatesVersion = this.testedTemplateVersions.Last();
+            var templateName = @"..\..\Templates";
+
+            var process = ExecuteCommand(
+                commandName: Constants.AddResourcePackageCommandName,
+                resourceName: "Test",
+                templatesVersion: templatesVersion,
+                templateName: templateName);
+
+            process.StandardInput.WriteLine("y");
+            process.WaitForExit();
+
+            var expectedOutputString = new StringBuilder();
+            expectedOutputString.AppendFormat("{0} [y/N] ", Constants.SitefinityNotRecognizedMessage);
+            expectedOutputString.AppendLine(string.Format(Constants.InvalidTemplateNameMessage, templateName));
+
+            Assert.AreEqual(expectedOutputString.ToString(), process.StandardOutput.ReadToEnd());
+            Assert.IsFalse(Directory.Exists(Path.Combine(this.testFolderPaths[templatesVersion], Constants.ResourcePackagesFolderName, "Test")));
+        }
+
+        [TestMethod]
         public void AddGridWidgetNonExistingTemplateTest()
         {
             foreach (var templatesVersion in testedTemplateVersions)

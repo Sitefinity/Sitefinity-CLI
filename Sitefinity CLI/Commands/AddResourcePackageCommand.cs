@@ -38,6 +38,18 @@ namespace Sitefinity_CLI.Commands
                 return (int)ExitCode.GeneralError;
             }
 
+            if (!IsValidTemplateName(this.TemplateName))
+            {
+                Utils.WriteLine(string.Format(Constants.InvalidTemplateNameMessage, this.TemplateName), ConsoleColor.Red);
+                return (int)ExitCode.GeneralError;
+            }
+
+            if (!System.Version.TryParse(this.Version, out _))
+            {
+                Utils.WriteLine(string.Format(Constants.InvalidVersionMessage, this.Version), ConsoleColor.Red);
+                return (int)ExitCode.GeneralError;
+            }
+
             var customResourcePackagesPath = Path.Combine(this.CurrentPath, Constants.TemplatesFolderName, this.Version, Constants.ResourcePackageTemplatesFolderName);
             var templatePackageFolderPath = Path.Combine(customResourcePackagesPath, this.TemplateName);
 
@@ -95,6 +107,14 @@ namespace Sitefinity_CLI.Commands
             Utils.WriteLine(Constants.AddFilesToProjectMessage, ConsoleColor.Yellow);
 
             return (int)ExitCode.OK;
+        }
+
+        private static bool IsValidTemplateName(string templateName)
+        {
+            return !string.IsNullOrWhiteSpace(templateName) &&
+                templateName != "." &&
+                templateName != ".." &&
+                templateName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
         }
 
         private string SanitizedName
