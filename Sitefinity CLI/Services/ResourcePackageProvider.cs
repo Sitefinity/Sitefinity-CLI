@@ -151,7 +151,7 @@ namespace Sitefinity_CLI.Services
                     .Where(gitRef => gitRef != null && gitRef.StartsWith(Constants.GitTagRefPrefix, StringComparison.Ordinal))
                     .Select(gitRef => gitRef.Substring(Constants.GitTagRefPrefix.Length));
 
-                var latestTag = GetLatestTag(tags, version);
+                var latestTag = GetLatestTag(tags.Where(this.IsTagListed), version);
                 if (latestTag != null)
                 {
                     return latestTag;
@@ -168,6 +168,11 @@ namespace Sitefinity_CLI.Services
                 if (GetLatestTag(new[] { fallbackTag }, version) == null)
                 {
                     throw new ResourcePackagesException(string.Format(Constants.InvalidResourcePackagesTagMessage, fallbackTag, majorMinor));
+                }
+
+                if (!this.IsTagListed(fallbackTag))
+                {
+                    throw new ResourcePackagesException(string.Format(Constants.ResourcePackagesTagNotListedMessage, fallbackTag));
                 }
 
                 return fallbackTag;
@@ -240,6 +245,10 @@ namespace Sitefinity_CLI.Services
             return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
         }
 
+        private string GetConfiguredChecksum(string tag) => _configuration?[$"{Constants.ResourcePackagesChecksumsConfigSection}:{tag}"];
+
+        private bool IsTagListed(string tag) => this.GetConfiguredChecksum(tag) != null;
+
         private long GetPositiveConfigValue(string key, long defaultValue)
         {
             return long.TryParse(_configuration?[key], out var value) && value > 0 ? value : defaultValue;
@@ -282,7 +291,12 @@ namespace Sitefinity_CLI.Services
         private void VerifyChecksum(string tag, string contentPath)
         {
             var actualChecksum = ComputeContentHash(contentPath);
-            var expectedChecksum = _configuration?[$"{Constants.ResourcePackagesChecksumsConfigSection}:{tag}"];
+            var expectedChecksum = this.GetConfiguredChecksum(tag);
+
+            if (expectedChecksum == null)
+            {
+                throw new ResourcePackagesException(string.Format(Constants.ResourcePackagesTagNotListedMessage, tag));
+            }
 
             if (string.IsNullOrWhiteSpace(expectedChecksum))
             {
