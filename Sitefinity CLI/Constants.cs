@@ -70,6 +70,7 @@ namespace Sitefinity_CLI
         public const string InvalidResourcePackagesTagMessage = "The configured resource packages tag \"{0}\" is not valid for Sitefinity CMS {1}.";
         public const string ResourcePackagesChecksumMismatchMessage = "The resource packages \"{0}\" failed the integrity check. Expected SHA-256: {1}, actual: {2}.";
         public const string ResourcePackagesChecksumMissingMessage = "No checksum is configured for resource packages \"{0}\". The integrity check was skipped. Content SHA-256: {1}";
+        public const string ResourcePackagesTagNotListedMessage = "The resource packages \"{0}\" are not listed in ResourcePackages:Checksums in appsettings.json and cannot be downloaded.";
         public const string ResourcePackagesTooLargeMessage = "The resource packages \"{0}\" exceed the maximum allowed size.";
         public const string InvalidTemplateNameMessage = "The template name \"{0}\" is not valid.";
 

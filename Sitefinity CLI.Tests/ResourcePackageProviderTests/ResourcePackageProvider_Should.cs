@@ -22,6 +22,8 @@ namespace Sitefinity_CLI.Tests.ResourcePackageProviderTests
         private const string TagsUrl = "https://api.github.com/repos/Sitefinity/feather-packages/git/matching-refs/tags/v.15.4.";
         private const string ArchiveUrlFormat = "https://github.com/Sitefinity/feather-packages/archive/refs/tags/{0}.zip";
 
+        private static readonly string[] DefaultListedTags = { "v.15.4.8600.0", "v.15.4.8637.0", "v.15.4.8642.0" };
+
         private string _cachePath;
         private FakeHttpMessageHandler _handler;
 
@@ -163,6 +165,30 @@ namespace Sitefinity_CLI.Tests.ResourcePackageProviderTests
         }
 
         [TestMethod]
+        public async Task IgnoreTagsNotListedInChecksums_When_ResolvingLatestTag()
+        {
+            _handler.Responses[TagsUrl] = () => Json(Refs("v.15.4.8637.0", "v.15.4.8642.0"));
+            _handler.Responses[string.Format(ArchiveUrlFormat, "v.15.4.8637.0")] = () => Zip("v.15.4.8637.0");
+
+            var provider = this.CreateProvider(checksums: new Dictionary<string, string> { ["v.15.4.8637.0"] = string.Empty });
+            var path = await provider.GetResourcePackagesPathAsync("15.4");
+
+            Assert.AreEqual(Path.Combine(_cachePath, "v.15.4.8637.0"), path);
+            CollectionAssert.DoesNotContain(_handler.RequestedUrls, string.Format(ArchiveUrlFormat, "v.15.4.8642.0"));
+        }
+
+        [TestMethod]
+        public async Task ThrowWhen_FallbackTagIsNotListedInChecksums()
+        {
+            _handler.Responses[TagsUrl] = () => new HttpResponseMessage(HttpStatusCode.Forbidden);
+
+            var provider = this.CreateProvider(fallbackTag: "v.15.4.8600.0", checksums: new Dictionary<string, string> { ["v.15.4.8642.0"] = string.Empty });
+
+            await Assert.ThrowsExceptionAsync<ResourcePackagesException>(() => provider.GetResourcePackagesPathAsync("15.4"));
+            CollectionAssert.AreEqual(new[] { TagsUrl }, _handler.RequestedUrls);
+        }
+
+        [TestMethod]
         public async Task ThrowWhen_ArchiveExceedsConfiguredMaxDownloadSize()
         {
             _handler.Responses[TagsUrl] = () => Json(Refs("v.15.4.8642.0"));
@@ -220,7 +246,7 @@ namespace Sitefinity_CLI.Tests.ResourcePackageProviderTests
                 settings[$"{Constants.ResourcePackagesFallbackTagsConfigSection}:15.4"] = fallbackTag;
             }
 
-            foreach (var checksum in checksums ?? new Dictionary<string, string>())
+            foreach (var checksum in checksums ?? DefaultListedTags.ToDictionary(tag => tag, tag => string.Empty))
             {
                 settings[$"{Constants.ResourcePackagesChecksumsConfigSection}:{checksum.Key}"] = checksum.Value;
             }
