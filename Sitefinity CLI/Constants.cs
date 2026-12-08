@@ -67,6 +67,11 @@ namespace Sitefinity_CLI
         public const string ResourcePackagesNotFoundMessage = "Unable to find resource packages for Sitefinity CMS version {0}.";
         public const string ResourcePackagesDownloadFailedMessage = "Unable to download resource packages \"{0}\". Check your internet connection and try again. Details: {1}";
         public const string AvailableResourcePackagesMessage = "Available resource packages: {0}";
+        public const string InvalidResourcePackagesTagMessage = "The configured resource packages tag \"{0}\" is not valid for Sitefinity CMS {1}.";
+        public const string ResourcePackagesChecksumMismatchMessage = "The resource packages \"{0}\" failed the integrity check. Expected SHA-256: {1}, actual: {2}.";
+        public const string ResourcePackagesChecksumMissingMessage = "No checksum is configured for resource packages \"{0}\". The integrity check was skipped. Content SHA-256: {1}";
+        public const string ResourcePackagesTooLargeMessage = "The resource packages \"{0}\" exceed the maximum allowed size.";
+        public const string InvalidTemplateNameMessage = "The template name \"{0}\" is not valid.";
 
         // Warning messages
         public const string CollectionSitefinityPackageTreeMessage = "Collecting Sitefinity NuGet package tree for version \"{0}\"...";
@@ -222,6 +227,16 @@ namespace Sitefinity_CLI
         public const string ResourcePackagesCacheEnvironmentVariable = "SF_CLI_PACKAGES_CACHE";
         public const string ResourcePackagesCachePathConfigKey = "ResourcePackages:CachePath";
         public const string ResourcePackagesFallbackTagsConfigSection = "ResourcePackages:FallbackTags";
+        public const string ResourcePackagesChecksumsConfigSection = "ResourcePackages:Checksums";
+        public const string ResourcePackagesDownloadTimeoutConfigKey = "ResourcePackages:DownloadTimeoutSeconds";
+        public const string ResourcePackagesMaxDownloadSizeConfigKey = "ResourcePackages:MaxDownloadSizeMB";
+        public const string ResourcePackagesMaxExtractedSizeConfigKey = "ResourcePackages:MaxExtractedSizeMB";
+        public const string ResourcePackagesMaxArchiveEntriesConfigKey = "ResourcePackages:MaxArchiveEntries";
+        public const int ResourcePackagesDefaultDownloadTimeoutSeconds = 300;
+        public const int ResourcePackagesDefaultMaxDownloadSizeMB = 50;
+        public const int ResourcePackagesDefaultMaxExtractedSizeMB = 200;
+        public const int ResourcePackagesDefaultMaxArchiveEntries = 20000;
+        public const long BytesPerMegabyte = 1024 * 1024;
         public const string RefreshOptionTemplate = "--refresh";
         public const string AllOptionTemplate = "--all";
 

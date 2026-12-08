@@ -10,6 +10,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Sitefinity_CLI.Services
@@ -99,7 +102,9 @@ namespace Sitefinity_CLI.Services
                 return null;
             }
 
-            return Version.TryParse(tag.Substring(Constants.ResourcePackagesTagPrefix.Length), out var version) ? version : null;
+            var versionPart = tag.Substring(Constants.ResourcePackagesTagPrefix.Length);
+
+            return Version.TryParse(versionPart, out var version) && version.ToString() == versionPart ? version : null;
         }
 
         private static string GetLatestTag(IEnumerable<string> tags, Version version)
@@ -160,6 +165,11 @@ namespace Sitefinity_CLI.Services
             var fallbackTag = _configuration?[$"{Constants.ResourcePackagesFallbackTagsConfigSection}:{majorMinor}"];
             if (!string.IsNullOrWhiteSpace(fallbackTag))
             {
+                if (GetLatestTag(new[] { fallbackTag }, version) == null)
+                {
+                    throw new ResourcePackagesException(string.Format(Constants.InvalidResourcePackagesTagMessage, fallbackTag, majorMinor));
+                }
+
                 return fallbackTag;
             }
 
@@ -178,33 +188,144 @@ namespace Sitefinity_CLI.Services
 
             try
             {
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(this.GetPositiveConfigValue(Constants.ResourcePackagesDownloadTimeoutConfigKey, Constants.ResourcePackagesDefaultDownloadTimeoutSeconds))))
                 using (var request = new HttpRequestMessage(HttpMethod.Get, url))
                 {
                     request.Headers.UserAgent.ParseAdd(Constants.ResourcePackagesUserAgent);
 
-                    using var response = await _httpClientFactory.CreateClient(Constants.ResourcePackagesHttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+                    using var response = await _httpClientFactory.CreateClient(Constants.ResourcePackagesHttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                     response.EnsureSuccessStatusCode();
 
+                    var maxDownloadSize = this.GetPositiveConfigValue(Constants.ResourcePackagesMaxDownloadSizeConfigKey, Constants.ResourcePackagesDefaultMaxDownloadSizeMB) * Constants.BytesPerMegabyte;
+                    if (response.Content.Headers.ContentLength > maxDownloadSize)
+                    {
+                        throw new ResourcePackagesException(string.Format(Constants.ResourcePackagesTooLargeMessage, tag));
+                    }
+
+                    using var contentStream = await response.Content.ReadAsStreamAsync(timeout.Token);
                     using var fileStream = File.Create(zipPath);
-                    await response.Content.CopyToAsync(fileStream);
+                    await CopyWithLimitAsync(contentStream, fileStream, maxDownloadSize, tag, timeout.Token);
                 }
 
-                ZipFile.ExtractToDirectory(zipPath, tempPath);
+                this.ExtractArchive(zipPath, tempPath, tag);
 
-                Utils.RemoveDir(tagPath);
-                Directory.Move(GetArchiveContentRoot(tempPath), tagPath);
+                var contentRoot = GetArchiveContentRoot(tempPath);
+                this.VerifyChecksum(tag, contentRoot);
+                this.MoveToCache(contentRoot, tagPath);
             }
-            catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException || ex is InvalidDataException)
+            catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException || ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException)
             {
                 throw new ResourcePackagesException(string.Format(Constants.ResourcePackagesDownloadFailedMessage, tag, ex.Message), ex);
-            }
-            catch (IOException) when (Directory.Exists(tagPath))
-            {
-                // Another CLI instance has downloaded the same packages concurrently.
             }
             finally
             {
                 TryDelete(zipPath, tempPath);
+            }
+        }
+
+        internal static string ComputeContentHash(string directoryPath)
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+            var files = Directory.GetFiles(directoryPath, "*", SearchOption.AllDirectories)
+                .Select(filePath => new { FilePath = filePath, RelativePath = Path.GetRelativePath(directoryPath, filePath).Replace('\\', '/') })
+                .OrderBy(file => file.RelativePath, StringComparer.Ordinal);
+
+            foreach (var file in files)
+            {
+                hash.AppendData(Encoding.UTF8.GetBytes(file.RelativePath + "\n"));
+                hash.AppendData(SHA256.HashData(File.ReadAllBytes(file.FilePath)));
+            }
+
+            return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        }
+
+        private long GetPositiveConfigValue(string key, long defaultValue)
+        {
+            return long.TryParse(_configuration?[key], out var value) && value > 0 ? value : defaultValue;
+        }
+
+        private static async Task CopyWithLimitAsync(Stream source, Stream destination, long maxSize, string tag, CancellationToken cancellationToken)
+        {
+            var buffer = new byte[81920];
+            long totalBytes = 0;
+            int bytesRead;
+
+            while ((bytesRead = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                totalBytes += bytesRead;
+                if (totalBytes > maxSize)
+                {
+                    throw new ResourcePackagesException(string.Format(Constants.ResourcePackagesTooLargeMessage, tag));
+                }
+
+                await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+            }
+        }
+
+        private void ExtractArchive(string zipPath, string destinationPath, string tag)
+        {
+            var maxEntries = this.GetPositiveConfigValue(Constants.ResourcePackagesMaxArchiveEntriesConfigKey, Constants.ResourcePackagesDefaultMaxArchiveEntries);
+            var maxExtractedSize = this.GetPositiveConfigValue(Constants.ResourcePackagesMaxExtractedSizeConfigKey, Constants.ResourcePackagesDefaultMaxExtractedSizeMB) * Constants.BytesPerMegabyte;
+
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                if (archive.Entries.Count > maxEntries || archive.Entries.Sum(entry => entry.Length) > maxExtractedSize)
+                {
+                    throw new ResourcePackagesException(string.Format(Constants.ResourcePackagesTooLargeMessage, tag));
+                }
+            }
+
+            ZipFile.ExtractToDirectory(zipPath, destinationPath);
+        }
+
+        private void VerifyChecksum(string tag, string contentPath)
+        {
+            var actualChecksum = ComputeContentHash(contentPath);
+            var expectedChecksum = _configuration?[$"{Constants.ResourcePackagesChecksumsConfigSection}:{tag}"];
+
+            if (string.IsNullOrWhiteSpace(expectedChecksum))
+            {
+                _logger.LogWarning(string.Format(Constants.ResourcePackagesChecksumMissingMessage, tag, actualChecksum));
+                return;
+            }
+
+            if (!string.Equals(expectedChecksum, actualChecksum, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ResourcePackagesException(string.Format(Constants.ResourcePackagesChecksumMismatchMessage, tag, expectedChecksum, actualChecksum));
+            }
+        }
+
+        private void MoveToCache(string sourcePath, string tagPath)
+        {
+            string backupPath = null;
+            if (Directory.Exists(tagPath))
+            {
+                backupPath = Path.Combine(CacheRootPath, $".old-{Guid.NewGuid():N}");
+                Directory.Move(tagPath, backupPath);
+            }
+
+            try
+            {
+                Directory.Move(sourcePath, tagPath);
+            }
+            catch (IOException) when (Directory.Exists(tagPath))
+            {
+                // Another CLI instance has downloaded and verified the same packages concurrently.
+            }
+            catch
+            {
+                if (backupPath != null && !Directory.Exists(tagPath))
+                {
+                    Directory.Move(backupPath, tagPath);
+                    backupPath = null;
+                }
+
+                throw;
+            }
+            finally
+            {
+                TryDelete(null, backupPath);
             }
         }
 
