@@ -1,5 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 
 namespace Sitefinity_CLI
 {
@@ -72,6 +75,19 @@ namespace Sitefinity_CLI
         {
             if (Directory.Exists(path))
                 Directory.Delete(path, true);
+        }
+
+        public static IList<string> GetTemplatesVersions()
+        {
+            var templatesFolderPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), Constants.TemplatesFolderName);
+
+            return Directory.GetDirectories(templatesFolderPath)
+                .Select(Path.GetFileName)
+                .Select(name => new { Name = name, Version = Version.TryParse(name, out var version) ? version : null })
+                .Where(x => x.Version != null)
+                .OrderBy(x => x.Version)
+                .Select(x => x.Name)
+                .ToList();
         }
     }
 }

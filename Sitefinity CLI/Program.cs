@@ -29,6 +29,7 @@ namespace Sitefinity_CLI
     [Subcommand(typeof(GenerateConfigCommand))]
     [Subcommand(typeof(MigrateCommand))]
     [Subcommand(typeof(VersionCommand))]
+    [Subcommand(typeof(ResourcePackagesCommand))]
     public class Program
     {
         internal delegate INugetProvider NugetProviderFactory(ProtocolVersion version);
@@ -46,6 +47,7 @@ namespace Sitefinity_CLI
                 {
                     logging.AddConsole(options => options.FormatterName = "sitefinityCLICustomFormatter")
                         .AddConsoleFormatter<CustomFormatter, ConsoleFormatterOptions>();
+                    logging.AddFilter($"System.Net.Http.HttpClient.{Constants.ResourcePackagesHttpClientName}", LogLevel.Warning);
                 })
                 .ConfigureServices((context, services) =>
                 {
@@ -64,6 +66,7 @@ namespace Sitefinity_CLI
                     services.AddTransient<IUpgradeConfigGenerator, UpgradeConfigGenerator>();
                     services.AddTransient<ISitefinityConfigService, SitefinityConfigService>();
                     services.AddTransient<ISitefinityNugetPackageService, SitefinityNugetPackageService>();
+                    services.AddTransient<IResourcePackageProvider, ResourcePackageProvider>();
                     services.AddScoped<ISitefinityPackageManager, SitefinityPackageManager>();
                     services.AddScoped<ISitefinityNugetPackageService, SitefinityNugetPackageService>();
                     services.AddScoped<IVisualStudioWorker, VisualStudioWorker>();
