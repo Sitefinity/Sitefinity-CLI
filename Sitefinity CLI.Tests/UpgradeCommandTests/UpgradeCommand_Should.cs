@@ -57,7 +57,7 @@ namespace SitefinityCLI.Tests.UpgradeCommandTests
             services.AddSingleton<IVisualStudioWorker, VisualStudioWorker>();
             services.AddSingleton<IVisualStudioService, VisualStudioServiceMock>();
             services.AddSingleton<IPromptService, PromptServiceMock>();
-            services.AddSingleton<IVisualStudioWorkerFactory, VisualStuidoWorkerFactory>();
+            services.AddSingleton<IVisualStudioWorkerFactory, VisualStudioWorkerFactory>();
 
             this.serviceProvider = services.BuildServiceProvider();
 

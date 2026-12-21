@@ -4,9 +4,9 @@ using Sitefinity_CLI.PackageManagement.Contracts;
 
 namespace Sitefinity_CLI.PackageManagement.Implementations
 {
-    public class VisualStuidoWorkerFactory : IVisualStudioWorkerFactory
+    public class VisualStudioWorkerFactory : IVisualStudioWorkerFactory
     {
-        public VisualStuidoWorkerFactory(IServiceProvider serviceProvider)
+        public VisualStudioWorkerFactory(IServiceProvider serviceProvider)
         {
             this.serviceProvider = serviceProvider;
         }

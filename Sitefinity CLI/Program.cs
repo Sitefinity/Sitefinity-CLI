@@ -72,7 +72,7 @@ namespace Sitefinity_CLI
                     services.AddScoped<IVisualStudioWorker, VisualStudioWorker>();
                     services.AddSingleton<IVisualStudioService, VisualStudioService>();
                     services.AddSingleton<IPromptService, PromptService>();
-                    services.AddSingleton<IVisualStudioWorkerFactory, VisualStuidoWorkerFactory>();
+                    services.AddSingleton<IVisualStudioWorkerFactory, VisualStudioWorkerFactory>();
                 })
                 .UseConsoleLifetime()
                 .RunCommandLineApplicationAsync<Program>(args);
