@@ -33,8 +33,8 @@ Before doing anything else, we ask that you file an issue in the Issues list for
 
 ### 2. Fork and Branch
 
-#### Install dependancies
-[Sitefinity CLI.Installer](https://github.com/Sitefinity/Sitefinity-CLI/tree/master/Sitefinity%20CLI.Installer) is a WIX project, make  sure Visual Studio 2017 has the [WIX extension](https://marketplace.visualstudio.com/items?itemName=RobMensching.WixToolsetVisualStudio2017Extension) installed 
+#### Install dependencies
+Install the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). Optionally, use Visual Studio 2022 or later. Build the solution with `dotnet build "Sitefinity CLI.sln"` and run the tests with `dotnet test "Sitefinity CLI.Tests/Sitefinity CLI.Tests.csproj"`.
 
 #### Fork Us, Then Create A Topic Branch For Your Work
 
